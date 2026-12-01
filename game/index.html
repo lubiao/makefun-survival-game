@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Isle — a survival game</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0c1210;
+    color: #e8e0c8;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    min-height: 100%;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px;
+    box-sizing: border-box;
+  }
+  h1 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: 0.04em;
+  }
+  h1 span { color: #f5a623; }
+  #game {
+    display: block;
+    width: 1280px;
+    max-width: 96vw;
+    height: auto;
+    border: 3px solid #3a2f1d;
+    border-radius: 8px;
+    background: #123524;
+    cursor: crosshair;
+    image-rendering: auto;
+  }
+  .foot {
+    font-size: 13px;
+    color: #9a917c;
+    text-align: center;
+    max-width: 1280px;
+  }
+  .foot b { color: #e8e0c8; }
+</style>
+</head>
+<body>
+<h1>🔥 <span>Ember Isle</span> — shipwrecked, alone, survive the nights</h1>
+<canvas id="game" width="1280" height="800"></canvas>
+<div class="foot">
+  <b>WASD / arrows</b> move &nbsp;·&nbsp; <b>Click</b> gather, chop, mine, fight &nbsp;·&nbsp; <b>E</b> use fire / sleep &nbsp;·&nbsp; <b>C</b> craft &nbsp;·&nbsp; <b>1–3</b> eat &nbsp;·&nbsp; <b>H</b> help &nbsp;·&nbsp; <b>M</b> mute<br>
+  Gather by day, survive the wolves by night, build a Signal Fire and get rescued. No downloads, no network — the whole game is in this page.
+</div>
+<script type="module">
+  import { startGame } from './src/main.js';
+  startGame(document.getElementById('game'));
+</script>
+</body>
+</html>
