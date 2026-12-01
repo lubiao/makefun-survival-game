@@ -57,18 +57,19 @@ export function makeIsland(seed) {
       kind,
       x: tx * TILE + TILE / 2 + rng.range(-6, 6),
       y: ty * TILE + TILE / 2 + rng.range(-6, 6),
-      hp: kind === NODE_TREE ? 3 : kind === NODE_ROCK ? 4 : 2,
-      maxHp: kind === NODE_TREE ? 3 : kind === NODE_ROCK ? 4 : 2,
+      hp: kind === NODE_TREE ? 2 : kind === NODE_ROCK ? 3 : 2,
+      maxHp: kind === NODE_TREE ? 2 : kind === NODE_ROCK ? 3 : 2,
       sway: rng.range(0, Math.PI * 2),
       alive: true,
+      flash: 0,
     });
   };
   for (let y = 1; y < WORLD_TILES - 1; y += 1) {
     for (let x = 1; x < WORLD_TILES - 1; x += 1) {
       const t = tiles[y * WORLD_TILES + x];
-      if (t === TILE_FOREST && rng.chance(0.55)) addNode(NODE_TREE, x, y);
-      else if (t === TILE_GRASS && rng.chance(0.06)) addNode(NODE_ROCK, x, y);
-      else if (t === TILE_GRASS && rng.chance(0.05)) addNode(NODE_BUSH, x, y);
+      if (t === TILE_FOREST && rng.chance(0.6)) addNode(NODE_TREE, x, y);
+      else if (t === TILE_GRASS && rng.chance(0.09)) addNode(NODE_ROCK, x, y);
+      else if (t === TILE_GRASS && rng.chance(0.07)) addNode(NODE_BUSH, x, y);
     }
   }
 
@@ -132,4 +133,38 @@ export function findSpawn(island) {
     if (island.isWalkable(x, y)) return { x, y };
   }
   return { x: cx, y: (WORLD_TILES / 2) * TILE };
+}
+
+/**
+ * Guarantee the first minute: plant a starter grove around the spawn point so the
+ * first gather and first craft are seconds away, whatever the island rolled.
+ * Nodes land on walkable ground, clear of each other and of the spawn itself.
+ */
+export function plantStarterGrove(island, spawn) {
+  const plan = [
+    { kind: NODE_TREE, dx: 95, dy: -55 },
+    { kind: NODE_TREE, dx: -105, dy: -35 },
+    { kind: NODE_TREE, dx: 40, dy: 115 },
+    { kind: NODE_ROCK, dx: -70, dy: 95 },
+    { kind: NODE_ROCK, dx: 135, dy: 45 },
+    { kind: NODE_BUSH, dx: -45, dy: -105 },
+    { kind: NODE_BUSH, dx: 110, dy: -110 },
+  ];
+  for (const spot of plan) {
+    const x = spawn.x + spot.dx;
+    const y = spawn.y + spot.dy;
+    if (!island.isWalkable(x, y)) continue;
+    const crowded = island.nodes.some((n) => n.alive && Math.hypot(n.x - x, n.y - y) < 55);
+    if (crowded) continue;
+    island.nodes.push({
+      kind: spot.kind,
+      x,
+      y,
+      hp: spot.kind === NODE_ROCK ? 3 : 2,
+      maxHp: spot.kind === NODE_ROCK ? 3 : 2,
+      sway: (x * 0.013 + y * 0.007) % (Math.PI * 2),
+      alive: true,
+      flash: 0,
+    });
+  }
 }

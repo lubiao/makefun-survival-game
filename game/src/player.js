@@ -6,6 +6,7 @@ import {
   HUNGER_DRAIN_PER_SECOND, WARMTH_DRAIN_NIGHT, WARMTH_DRAIN_RAIN,
   STARVE_DAMAGE_PER_SECOND, FREEZE_DAMAGE_PER_SECOND,
   CHOP_SECONDS, MINE_SECONDS, PICK_SECONDS, ATTACK_SECONDS, ATTACK_RANGE, GATHER_RANGE,
+  FIRE_LIGHT_RADIUS,
 } from './config.js';
 import { NODE_TREE, NODE_ROCK, NODE_BUSH } from './island.js';
 
@@ -121,7 +122,7 @@ export function playerStep(player, island, wolves, weather, dt) {
   player.hunger = Math.max(0, player.hunger - HUNGER_DRAIN_PER_SECOND * dt);
   if (weather.isNight) {
     const nearFire = island.nearestStructure(player.x, player.y, 'campfire');
-    const warm = nearFire && Math.hypot(nearFire.x - player.x, nearFire.y - player.y) < 190 && nearFire.lit;
+    const warm = nearFire && Math.hypot(nearFire.x - player.x, nearFire.y - player.y) < FIRE_LIGHT_RADIUS && nearFire.lit;
     if (!warm) player.warmth = Math.max(0, player.warmth - WARMTH_DRAIN_NIGHT * dt);
     else player.warmth = Math.min(PLAYER_MAX_WARMTH, player.warmth + 12 * dt);
   } else {
@@ -144,38 +145,50 @@ export function playerStep(player, island, wolves, weather, dt) {
   player.swing = 1;
   if (a.t < a.seconds) return toasts;
   player.action = null;
+  // Every payoff carries its world position so the caller can float a "+2 Wood"
+  // popup exactly where the work happened.
   if (a.kind === 'chop' && a.target.alive) {
     a.target.hp -= 1;
-    playerGive(player, 'wood', player.tools.axe ? 2 : 1);
+    a.target.flash = 0.18;
+    const got = player.tools.axe ? 3 : 2;
+    playerGive(player, 'wood', got);
     playerGive(player, 'fiber', 1);
-    toasts.push({ text: `+${player.tools.axe ? 2 : 1} wood`, kind: 'gather' });
+    toasts.push({ text: `+${got} Wood`, kind: 'gather', x: a.target.x, y: a.target.y - 26 });
     if (a.target.hp <= 0) {
       a.target.alive = false;
-      playerGive(player, 'wood', 2);
-      toasts.push({ text: 'Tree felled! +2 wood', kind: 'gather' });
+      playerGive(player, 'wood', 3);
+      toasts.push({ text: 'Tree felled! +3 Wood', kind: 'gather', x: a.target.x, y: a.target.y - 44 });
     }
   } else if (a.kind === 'mine' && a.target.alive) {
     a.target.hp -= 1;
-    playerGive(player, 'stone', 1);
-    toasts.push({ text: '+1 stone', kind: 'gather' });
+    a.target.flash = 0.18;
+    playerGive(player, 'stone', 2);
+    toasts.push({ text: '+2 Stone', kind: 'gather', x: a.target.x, y: a.target.y - 24 });
     if (a.target.hp <= 0) {
       a.target.alive = false;
-      playerGive(player, 'stone', 2);
-      toasts.push({ text: 'Rock cracked! +2 stone', kind: 'gather' });
+      playerGive(player, 'stone', 3);
+      toasts.push({ text: 'Rock cracked! +3 Stone', kind: 'gather', x: a.target.x, y: a.target.y - 42 });
     }
   } else if (a.kind === 'pick' && a.target.alive) {
     a.target.hp -= 1;
-    playerGive(player, 'berry', 2);
-    toasts.push({ text: '+2 berries', kind: 'gather' });
+    a.target.flash = 0.18;
+    playerGive(player, 'berry', 3);
+    toasts.push({ text: '+3 Berries', kind: 'gather', x: a.target.x, y: a.target.y - 22 });
     if (a.target.hp <= 0) a.target.alive = false;
   } else if (a.kind === 'attack' && !a.target.dead) {
     const dmg = player.tools.spear ? 18 : 10;
     a.target.hp -= dmg;
-    toasts.push({ text: `Hit the wolf! -${dmg}`, kind: 'fight' });
+    a.target.flash = 0.16;
+    const dx = a.target.x - player.x;
+    const dy = a.target.y - player.y;
+    const d = Math.hypot(dx, dy) || 1;
+    a.target.kx = (dx / d) * 260;
+    a.target.ky = (dy / d) * 260;
+    toasts.push({ text: `-${dmg}`, kind: 'hit', x: a.target.x, y: a.target.y - 30 });
     if (a.target.hp <= 0) {
       a.target.dead = true;
       playerGive(player, 'meat', 2);
-      toasts.push({ text: 'Wolf down! +2 meat', kind: 'fight' });
+      toasts.push({ text: 'Wolf down! +2 Meat', kind: 'fight', x: a.target.x, y: a.target.y - 48 });
     }
   }
   return toasts;

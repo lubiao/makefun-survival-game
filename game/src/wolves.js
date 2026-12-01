@@ -8,13 +8,30 @@ export function makeWolfPack(seed) {
   return { rng: makeRng(seed ^ 0x9e3779b9), wolves: [], spawnedTonight: 0 };
 }
 
-export function spawnWolf(pack, island, night) {
-  const angle = pack.rng.range(0, Math.PI * 2);
-  const r = WORLD_PX / 2 - 40;
-  const x = WORLD_PX / 2 + Math.cos(angle) * r;
-  const y = WORLD_PX / 2 + Math.sin(angle) * r;
-  const wx = Math.max(60, Math.min(WORLD_PX - 60, x));
-  const wy = Math.max(60, Math.min(WORLD_PX - 60, y));
+export function spawnWolf(pack, island, night, player) {
+  // Spawn on a ring just off-screen around the player (the view is 1280x800, so
+  // ~620px away is out of sight but only seconds from the action), on walkable
+  // ground. Falls back to the island edge if no ring spot is dry.
+  let wx = null;
+  let wy = null;
+  if (player) {
+    for (let tries = 0; tries < 14 && wx === null; tries += 1) {
+      const angle = pack.rng.range(0, Math.PI * 2);
+      const r = pack.rng.range(560, 700);
+      const x = player.x + Math.cos(angle) * r;
+      const y = player.y + Math.sin(angle) * r;
+      if (x > 50 && y > 50 && x < WORLD_PX - 50 && y < WORLD_PX - 50 && island.isWalkable(x, y)) {
+        wx = x;
+        wy = y;
+      }
+    }
+  }
+  if (wx === null) {
+    const angle = pack.rng.range(0, Math.PI * 2);
+    const r = WORLD_PX / 2 - 40;
+    wx = Math.max(60, Math.min(WORLD_PX - 60, WORLD_PX / 2 + Math.cos(angle) * r));
+    wy = Math.max(60, Math.min(WORLD_PX - 60, WORLD_PX / 2 + Math.sin(angle) * r));
+  }
   const wolf = {
     x: wx,
     y: wy,
@@ -22,17 +39,20 @@ export function spawnWolf(pack, island, night) {
     maxHp: WOLF_HEALTH + night * 4,
     speed: WOLF_SPEED + night * 4,
     biteTimer: 0,
-    growlTimer: pack.rng.range(2, 6),
+    growlTimer: pack.rng.range(1, 3),
     dead: false,
     phase: pack.rng.range(0, Math.PI * 2),
+    flash: 0,
+    kx: 0,
+    ky: 0,
   };
   pack.wolves.push(wolf);
   return wolf;
 }
 
-/** How many wolves this night should hold in total. */
+/** How many wolves this night should hold in total: 3 the first night, then +1. */
 export function wolvesForNight(day, base) {
-  return Math.min(2 + day, base + Math.floor(day / 2));
+  return Math.min(8, base + day);
 }
 
 /** One tick of every living wolf. Returns toasts (growls are sound cues, not toasts). */
@@ -42,6 +62,21 @@ export function wolvesStep(pack, island, player, dt) {
     if (w.dead) continue;
     w.phase += dt * 6;
     w.biteTimer -= dt;
+    if (w.flash > 0) w.flash -= dt;
+    // Knockback from the player's last hit decays fast.
+    if (w.kx !== 0 || w.ky !== 0) {
+      const nx = w.x + w.kx * dt;
+      const ny = w.y + w.ky * dt;
+      if (island.isWalkable(nx, ny)) {
+        w.x = nx;
+        w.y = ny;
+      }
+      const decay = Math.max(0, 1 - dt * 7);
+      w.kx *= decay;
+      w.ky *= decay;
+      if (Math.abs(w.kx) < 4) w.kx = 0;
+      if (Math.abs(w.ky) < 4) w.ky = 0;
+    }
     w.growlTimer -= dt;
     if (w.growlTimer <= 0) {
       w.growlTimer = pack.rng.range(5, 9);
@@ -52,8 +87,8 @@ export function wolvesStep(pack, island, player, dt) {
     const dist = Math.hypot(dx, dy) || 1;
     // A lit campfire holds wolves at bay: they pace around it instead of charging.
     const fire = island.nearestStructure(w.x, w.y, 'campfire');
-    const fireNear = fire && fire.lit && Math.hypot(fire.x - w.x, fire.y - w.y) < 150;
-    const playerNearFire = fire && fire.lit && Math.hypot(fire.x - player.x, fire.y - player.y) < 120;
+    const fireNear = fire && fire.lit && Math.hypot(fire.x - w.x, fire.y - w.y) < 200;
+    const playerNearFire = fire && fire.lit && Math.hypot(fire.x - player.x, fire.y - player.y) < 165;
     let mx = dx / dist;
     let my = dy / dist;
     if (fireNear && playerNearFire) {
@@ -63,7 +98,7 @@ export function wolvesStep(pack, island, player, dt) {
       const fd = Math.hypot(fx, fy) || 1;
       mx = -fy / fd;
       my = fx / fd;
-      if (fd > 170) {
+      if (fd > 225) {
         mx = -fx / fd;
         my = -fy / fd;
       }

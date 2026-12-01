@@ -7,7 +7,7 @@ import { makeRng } from './random.js';
 export function makeWeather(seed) {
   return {
     rng: makeRng(seed ^ 0x51ed),
-    time: 30, // seconds into the cycle; the game opens mid-morning
+    time: 15, // seconds into the cycle; the game opens in early morning, night ~65s away
     raining: false,
     rainTimer: 45,
     rainStrength: 0,
@@ -42,6 +42,18 @@ export function weatherStep(weather, dt) {
 
 export function weatherIsNight(weather) {
   return weather.time >= DAY_SECONDS;
+}
+
+/** Seconds until the next phase change (dusk by day, dawn by night). */
+export function secondsToPhaseChange(weather) {
+  return weatherIsNight(weather) ? CYCLE_SECONDS - weather.time : DAY_SECONDS - weather.time;
+}
+
+/** 0..1 progress through the current phase (day or night). */
+export function phaseProgress(weather) {
+  return weatherIsNight(weather)
+    ? (weather.time - DAY_SECONDS) / NIGHT_SECONDS
+    : weather.time / DAY_SECONDS;
 }
 
 /** 0 at dawn, 1 at dusk, 0..1 through the night. */
